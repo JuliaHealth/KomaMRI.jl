@@ -7,8 +7,7 @@
 
 function linear_interpolate_samples(samples, t; default=zero(eltype(samples.A)), interpolate=true)
     out = similar(samples.A, typeof(default), length(t))
-    fill!(out, default)
-    (isempty(samples.t) || isempty(samples.A)) && return out
+    (isempty(samples.t) || isempty(samples.A)) && return fill!(out, default)
     last_sample = min(lastindex(samples.t), lastindex(samples.A))
     sample = firstindex(samples.t)
     i = firstindex(t)
@@ -28,14 +27,17 @@ function linear_interpolate_samples(samples, t; default=zero(eltype(samples.A)),
             end
             for k in i:j
                 l = interpolate ? min(sample + k - i, sample_end) : sample_end - (j - k)
-                l >= sample && (out[k] = samples.A[l])
+                out[k] = l >= sample ? samples.A[l] : default
             end
             sample = sample_end + 1
-        elseif interpolate && ti >= first(samples.t) && sample <= last_sample
-            lo_time, hi_time = samples.t[sample - 1], samples.t[sample]
-            w = (ti - lo_time) / (hi_time - lo_time)
-            lo = samples.A[sample - 1]
-            value = lo + (samples.A[sample] - lo) * w
+        else
+            value = default
+            if interpolate && ti >= first(samples.t) && sample <= last_sample
+                lo_time, hi_time = samples.t[sample - 1], samples.t[sample]
+                w = (ti - lo_time) / (hi_time - lo_time)
+                lo = samples.A[sample - 1]
+                value = lo + (samples.A[sample] - lo) * w
+            end
             for k in i:j
                 out[k] = value
             end
