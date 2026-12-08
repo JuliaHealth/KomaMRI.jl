@@ -1,6 +1,5 @@
 module KomaMRIBaseReactantExt
 
-using KomaMRIBase
 using Reactant
 
 import KomaMRIBase: Phantom, VECTOR_PHANTOM_FIELDS,
