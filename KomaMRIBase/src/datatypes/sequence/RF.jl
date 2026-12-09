@@ -259,8 +259,6 @@ function rf_center(rf::RF)
     weights = abs.(ampls(rf))
     isempty(weights) && return 0.0
     total = sum(weights)
-    active = !iszero(total)
-    denominator = ifelse(active, total, one(total))
-    center = sum(weights .* (times(rf) .- rf.delay)) / denominator
-    return ifelse(active, center, zero(center))
+    iszero(total) && return 0.0
+    return sum(weights .* (times(rf) .- rf.delay)) / total
 end

@@ -7,9 +7,11 @@
 
 function linear_interpolate_samples(samples, t; default=zero(eltype(samples.A)), interpolate=true)
     out = similar(samples.A, typeof(default), length(t))
-    fill!(out, default)
-    _foreach_interpolation_sample(samples, t, interpolate) do indices, lo, hi, w
-        value = lo == hi ? samples.A[lo] : samples.A[lo] + (samples.A[hi] - samples.A[lo]) * w
+    (isempty(samples.t) || isempty(samples.A)) && return fill!(out, default)
+    fill_missing!(indices) = foreach(k -> (out[k] = default), indices)
+    _foreach_interpolation_sample(samples, t, interpolate, fill_missing!) do indices, lo, hi, w
+        value = samples.A[lo]
+        lo == hi || (value += (samples.A[hi] - value) * w)
         for k in indices
             out[k] = value
         end
@@ -18,7 +20,7 @@ function linear_interpolate_samples(samples, t; default=zero(eltype(samples.A)),
 end
 
 # Share timestamp lookup between direct evaluation and batched array evaluation.
-function _foreach_interpolation_sample(f, samples, t, interpolate)
+function _foreach_interpolation_sample(f, samples, t, interpolate, fill_missing! = _ -> nothing)
     (isempty(samples.t) || isempty(samples.A)) && return nothing
     last_sample = min(lastindex(samples.t), lastindex(samples.A))
     sample = firstindex(samples.t)
@@ -39,13 +41,15 @@ function _foreach_interpolation_sample(f, samples, t, interpolate)
             end
             for k in i:j
                 l = interpolate ? min(sample + k - i, sample_end) : sample_end - (j - k)
-                l >= sample && f(k:k, l, l, 0)
+                l >= sample ? f(k:k, l, l, 0) : fill_missing!(k:k)
             end
             sample = sample_end + 1
         elseif interpolate && ti >= first(samples.t) && sample <= last_sample
             lo_time, hi_time = samples.t[sample - 1], samples.t[sample]
             w = (ti - lo_time) / (hi_time - lo_time)
             f(i:j, sample - 1, sample, w)
+        else
+            fill_missing!(i:j)
         end
         i = j + 1
     end
