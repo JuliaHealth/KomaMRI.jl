@@ -49,5 +49,6 @@ function get_spin_coords(
 ) where {T<:Real}
     return x, y, z
 end
+get_spin_coords!(_, _, ::NoMotion, x, y, z, _) = (x, y, z)
 add_key_time_points!(t, ::NoMotion) = nothing
 filter_cycle_remapped_flowpath(::NoMotion) = nothing

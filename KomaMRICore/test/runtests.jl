@@ -1201,4 +1201,19 @@ end
         @test signal ≈
             reshape(uniform_signal, :, 1) .* get_sens(receiver, vec(x), vec(y), vec(z))
     end
+
+    # Simulation of fully-static phantom partitions
+    Nspins = 10 # Per phantom: with 2 threads, the second partition is fully static.
+    moving_spins = Phantom(
+        x=collect(range(-1e-2, 1e-2, Nspins)),
+        motion=translate(1e-3, 0.0, 0.0, TimeRange(0.0, 1e-3)),
+    )
+    static_spins = Phantom(x=moving_spins.x .+ 5e-2)
+    serial_signal, split_signal = (
+        simulate(
+            moving_spins + static_spins, PulseDesigner.EPI_example(), Scanner();
+            sim_params=merge(sim_params, Dict("Nthreads" => Nthreads)), verbose=false,
+        ) for Nthreads in (1, 2)
+    )
+    @test split_signal ≈ serial_signal
 end
