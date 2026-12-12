@@ -1202,9 +1202,7 @@ end
             reshape(uniform_signal, :, 1) .* get_sens(receiver, vec(x), vec(y), vec(z))
     end
 
-    # Spins evolve independently, so splitting them across threads must not change the
-    # signal, even when one partition holds only static spins (#980). Partition sums are
-    # reduced in a different order, so they agree to Float32 rounding (~1e-7 relative).
+    # Simulation of fully-static phantom partitions
     Nspins = 10 # Per phantom: with 2 threads, the second partition is fully static.
     moving_spins = Phantom(
         x=collect(range(-1e-2, 1e-2, Nspins)),
