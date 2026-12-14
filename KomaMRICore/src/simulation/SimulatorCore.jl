@@ -308,6 +308,15 @@ function _assert_nonnegative_adc_labels(seq::Sequence)
     return nothing
 end
 
+function apply_adc_phase!(sig, rf_samples, receiver_phase)
+    # Restore the transverse signal across coils before receiver demodulation.
+    for (sample, ψ) in rf_samples
+        @views sig[sample, :, 1] .*= cis(ψ)
+    end
+    sig .*= receiver_phase
+    return nothing
+end
+
 """
     out = simulate(obj::Phantom, seq::Sequence, sys::Scanner; sim_params, w)
 
@@ -373,14 +382,25 @@ function simulate(
         eval_intervals_per_step=eval_intervals_per_step(sim_method),
         breaks=remap_breaks,
     ) # Generating simulation blocks
+    adc, t = seqd.ADC, seqd.t
+    rf_samples = Tuple{Int,eltype(seqd.ψ)}[]
+    sample = 0
+    for i in eachindex(seqd.excitation_bool)
+        adc[i + 1] || continue
+        sample += 1
+        # The preceding interval determines the frame of the acquired signal.
+        if seqd.excitation_bool[i] && !iszero(seqd.ψ[i + 1])
+            push!(rf_samples, (sample, seqd.ψ[i + 1]))
+        end
+    end
     remap_before = [first(p) in remap_breaks for p in parts]
     max_adc_samples = maximum(
-        (count(@view seqd.ADC[(first(p) + 1):last(p)]) for p in parts);
+        (count(@view adc[(first(p) + 1):last(p)]) for p in parts);
         init=0,
     )
     Nblocks = length(parts)
-    t_sim_parts = [seqd.t[p[1]] for p in parts]
-    append!(t_sim_parts, seqd.t[end])
+    t_sim_parts = [t[p[1]] for p in parts]
+    append!(t_sim_parts, t[end])
     # Spins' state init (Magnetization, EPG, etc.), could include modifications to obj (e.g. T2*)
     Xt, obj = initialize_spins_state(obj, sim_method)
     # Signal init
@@ -444,7 +464,7 @@ function simulate(
     # Result to CPU, if already in the CPU it does nothing
     sig = sig |> cpu
     sig = sum(sig; dims=length(Ndims) + 1) #Sum over threads, no-op for gpu (Nthreads=1)
-    sig .*= get_adc_phase_compensation(seq)
+    apply_adc_phase!(sig, rf_samples, get_adc_phase_compensation(seq))
     Xt = Xt |> cpu
     # Output
     if sim_params["return_type"] == "state"

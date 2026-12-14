@@ -834,6 +834,24 @@ end
     end
 end
 
+@testitem "ADC phase during frequency-offset RF" tags=[:core, :nomotion, :gpu] begin
+    include("initialize_backend.jl")
+
+    # A resonant 90° pulse with one carrier cycle. The receiver removes the initial π/2.
+    T = 1e-3
+    offset = 1 / T
+    obj = Phantom(x=[0.0], Δw=[2π * offset], T1=[Inf], T2=[Inf])
+    seq = Sequence()
+    rf = RF(1 / (4γ * T), T, offset, 0.0; center=T/2)
+    @addblock seq += (rf, ADC(3, T/2, T/4, 0.0, π/2))
+    @addblock seq += ADC(1, T/2, 0.0, 0.0, π/2)
+
+    params = Dict{String,Any}("gpu" => USE_GPU, "return_type" => "mat", "precision" => "f64")
+    signal = simulate(obj, seq, Scanner(); sim_params=params, verbose=false)
+    # At T/4, T/2, 3T/4 and 5T/4 the phases relative to the RF center are +π/2, 0, -π/2 and -3π/2.
+    @test vec(signal) ≈ [im * sinpi(1/8), sinpi(2/8), -im * sinpi(3/8), im]
+end
+
 @testitem "Bloch_phase_compensation" tags=[:important, :core, :nomotion] begin
     include("initialize_backend.jl")
 
