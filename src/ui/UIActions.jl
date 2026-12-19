@@ -92,6 +92,7 @@ the settings. Selection is recorded by `ui_status(w)` and rejected while busy.
 function click!(w, action; kwargs...)
     event = string(action)
     if w.operation[].state === :running && !(event in ("toggle_theme", "toggle_sidebar"))
+        startswith(event, "export_") && evaljs(w, js"window.KomaUIExport?.reset()")
         error("KomaUI is busy with $(w.operation[].action).")
     end
     w.handlers[event](event; kwargs...)
