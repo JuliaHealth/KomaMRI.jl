@@ -73,7 +73,7 @@ const ReconstructionResult = NamedTuple{(:policy, :images)}
 Validate and merge the partial `overrides` named tuple with [`DEFAULT_RECON_POLICY`](@ref).
 See that policy's documentation for every dimension, allowed action, and default.
 """
-function reconstruction_policy(overrides=NamedTuple())
+function reconstruction_policy(overrides=NamedTuple())::typeof(DEFAULT_RECON_POLICY)
     for (name, action) in pairs(overrides)
         action in getproperty(_RECON_POLICY_OPTIONS, name) || throw(ArgumentError(
             "Unsupported $name reconstruction policy $action; expected one of " *
@@ -300,8 +300,8 @@ function reconstruction_batches(raw, policy)
     end
     batch_keys = sort!(collect(keys(grouped_profiles)); by=labels ->
         (labels.ROLE === :imaging ? 0 : 1, Tuple(labels)...))
-    return [
-        begin
+    return NamedTuple[
+        let
             profiles = grouped_profiles[batch_key]
             source = _source_labels(profiles)
             batch_profiles = policy.AVG === :combine ?
