@@ -159,7 +159,7 @@ function times(adc::ADC)
     if !is_on(adc)
         return Float64[]
     end
-    adc.N == 1 && return [adc.delay + adc.T / 2]
+    adc.N == 1 && return [adc.delay]
     return collect(range(0.0, adc.T; length=adc.N) .+ adc.delay)
 end
 

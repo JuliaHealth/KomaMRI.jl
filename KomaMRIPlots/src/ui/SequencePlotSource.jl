@@ -42,7 +42,7 @@ function block_samples(context, channel, block)
         t, y = samples.t, Float64.(samples.A)
     elseif channel === :ADC
         adc = seq.ADC[block]
-        t = is_ADC_on(adc) ? (adc.N == 1 ? fill(adc.delay + adc.T / 2, 4) :
+        t = is_ADC_on(adc) ? (adc.N == 1 ? fill(adc.delay, 4) :
             [adc.delay, adc.delay, adc.delay + adc.T, adc.delay + adc.T]) : Float64[]
         y = isempty(t) ? Float64[] : [0.0, 1.0, 1.0, 0.0]
     else

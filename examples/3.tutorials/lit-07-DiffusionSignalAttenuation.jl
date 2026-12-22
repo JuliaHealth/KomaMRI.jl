@@ -75,7 +75,7 @@ gx_diff = Grad(G, δ);
 
 # Finally, we generate the ADC:
 adc_dwell_time = 1e-6
-adc = ADC(1, adc_dwell_time, durRF/2 - adc_dwell_time/2); # ADCs with N=1 are positioned at the center
+adc = ADC(1, adc_dwell_time, durRF/2); # ADCs with N=1 are positioned at delay
 
 # Obtaining the PGSE sequence:
 seq = Sequence()
