@@ -12,6 +12,9 @@ read_seq_data
 write_seq
 write_seq_data
 PulseqSequenceData
+fix_first_last_grads!
+FirstLastFillMethod
+PulseqFirstLastFill
 ```
 
 ## Phantom
