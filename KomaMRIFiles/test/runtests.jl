@@ -504,6 +504,79 @@ end
             @test seq2.RF[1, 1] isa KomaMRIBase.UniformlySampledRF
         end
     end
+    @testset "First and last gradient fill" begin
+        @testset "Arbitrary gradients continue across blocks" begin
+            seq = Sequence()
+            @addblock seq += (x=Grad([0.0, 0.2e-3, 0.4e-3], 10e-6))
+            @addblock seq += (x=Grad([0.4e-3, 0.2e-3, 0.0], 10e-6))
+            @test iszero(seq.GR[1, 2].first)
+            fix_first_last_grads!(seq)
+            @test iszero(seq.GR[1, 1].first)
+            @test seq.GR[1, 1].last ≈ 0.4e-3
+            @test seq.GR[1, 2].first ≈ 0.4e-3
+            @test iszero(seq.GR[1, 2].last)
+        end
+
+        @testset "Time-shaped gradients end at their last sample" begin
+            seq = Sequence()
+            @addblock seq += (x=Grad([0.0, 0.2e-3, 0.4e-3], [5e-6, 5e-6]))
+            fix_first_last_grads!(seq)
+            @test seq.GR[1, 1].last ≈ 0.4e-3
+        end
+
+        @testset "Trapezoids reset the carried value" begin
+            seq = Sequence()
+            @addblock seq += (x=Grad([0.0, 0.2e-3, 0.4e-3], 10e-6))
+            @addblock seq += (x=Grad(0.4e-3, 10e-6))
+            @addblock seq += (x=Grad([0.0, 0.2e-3, 0.4e-3], 10e-6))
+            fix_first_last_grads!(seq)
+            @test seq.GR[1, 2] isa KomaMRIBase.TrapezoidalGrad
+            @test iszero(seq.GR[1, 3].first)
+        end
+
+        @testset "Empty axes reset the carried value" begin
+            seq = Sequence()
+            @addblock seq += (x=Grad([0.0, 0.2e-3, 0.4e-3], 10e-6))
+            @addblock seq += (y=Grad([0.0, 0.2e-3, 0.4e-3], 10e-6))
+            @addblock seq += (x=Grad([0.0, 0.2e-3, 0.4e-3], 10e-6))
+            fix_first_last_grads!(seq)
+            @test iszero(seq.GR[1, 3].first)
+        end
+
+        @testset "Delayed gradients reset the carried value" begin
+            seq = Sequence()
+            @addblock seq += (x=Grad([0.0, 0.2e-3, 0.4e-3], 10e-6))
+            @addblock seq += (x=Grad([0.4e-3, 0.2e-3, 0.0], 10e-6, 0.0, 0.0, 5e-6))
+            fix_first_last_grads!(seq)
+            @test iszero(seq.GR[1, 2].first)
+        end
+
+        @testset "Gradients shorter than their block reset the carried value" begin
+            seq = Sequence()
+            @addblock seq += (x=Grad([0.0, 0.2e-3, 0.4e-3], 10e-6))
+            seq.DUR[1] += 1e-3
+            @addblock seq += (x=Grad([0.4e-3, 0.2e-3, 0.0], 10e-6))
+            fix_first_last_grads!(seq)
+            @test iszero(seq.GR[1, 2].first)
+        end
+
+        @testset "Filled gradients survive a write and read" begin
+            mktempdir() do tmpdir
+                filename = joinpath(tmpdir, "first-last-fill.seq")
+                seq = Sequence()
+                @addblock seq += (x=Grad([0.0, 0.2e-3, 0.4e-3], 10e-6))
+                @addblock seq += (x=Grad([0.4e-3, 0.2e-3, 0.0], 10e-6))
+                write_seq(seq, filename; check_timing=false, check_hw_limits=false, verbose=false)
+                unfilled = read_seq(filename; verbose=false)
+                @test iszero(unfilled.GR[1, 2].first)
+                fix_first_last_grads!(seq)
+                write_seq(seq, filename; check_timing=false, check_hw_limits=false, verbose=false)
+                roundtrip = read_seq(filename; verbose=false)
+                @test roundtrip.GR[1, 1].last ≈ seq.GR[1, 1].last
+                @test roundtrip.GR[1, 2].first ≈ seq.GR[1, 2].first
+            end
+        end
+    end
     @testset "PulseqSequenceData Roundtrip" begin
         mktempdir() do tmpdir
             files = ("v1.4/rf-time-shaped.seq", "v1.5/gre.seq")

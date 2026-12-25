@@ -1,5 +1,6 @@
 include("pulseq/PulseqEvents.jl")
 include("pulseq/Signature.jl")
+include("pulseq/FirstLastFill.jl")
 include("pulseq/ReadPulseq.jl")
 include("pulseq/WritePulseq.jl")
 
