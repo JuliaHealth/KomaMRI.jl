@@ -5,7 +5,7 @@ Return a `Sequence` with a Pulseq-style arbitrary RF pulse. See
 `make_arbitrary_rf` for pulse design keywords.
 
 # Arguments
-- `signal`: RF waveform shape.
+- `signal`: Complex RF envelope. Pass the same samples as in MATLAB Pulseq or PyPulseq.
 - `flip_angle`: RF flip angle. [`rad`]
 
 # Returns
@@ -32,7 +32,7 @@ Return a Pulseq-style arbitrary RF event tuple. `gz` and `gzr` are `nothing`
 unless `slice_thickness` is supplied.
 
 # Arguments
-- `signal`: RF waveform shape.
+- `signal`: Complex RF envelope. Pass the same samples as in MATLAB Pulseq or PyPulseq.
 - `flip_angle`: RF flip angle. [`rad`]
 
 # Keywords
@@ -41,7 +41,9 @@ unless `slice_thickness` is supplied.
 - `bandwidth=nothing`: RF bandwidth for slice selection. [`Hz`]
 - `time_bw_product=0.0`: Time-bandwidth product used with `slice_thickness`.
 - `freq_offset=0.0`: RF frequency offset. [`Hz`]
-- `phase_offset=0.0`: RF phase offset. [`rad`]
+- `phase_offset=0.0`: Carrier phase at the start of the RF shape, in the convention
+    used by Pulseq. At time `t` from that start, the phase is
+    `phase_offset + 2π * freq_offset * t` before conversion to KomaMRI. [`rad`]
 - `delay=0.0`: RF delay before RF dead-time adjustment. [`s`]
 - `dwell=sys.limits.RF_Δt`: RF sample spacing. [`s`]
 - `center=nothing`: RF center relative to the Pulseq shape start. [`s`]
@@ -79,8 +81,8 @@ function make_arbitrary_rf(signal, flip_angle; sys=Scanner(), slice_thickness=no
     else
         clamp(center, 0, duration)
     end
-    rf = RF(waveform, (length(waveform) - 1) * dwell, freq_offset,
-        rf_start_time + dwell / 2; center=pulseq_center - dwell / 2, ϕ=phase_offset, use)
+    rf = KomaMRIBase.rf_from_pulseq(waveform, (length(waveform) - 1) * dwell, freq_offset,
+        rf_start_time; center=pulseq_center, phase=phase_offset, use, first_sample=dwell / 2)
     slice_thickness === nothing && return rf, nothing, nothing
     slice_thickness > 0 || error("Slice thickness must be positive.")
     if time_bw_product > 0

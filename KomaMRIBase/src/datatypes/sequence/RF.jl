@@ -31,14 +31,16 @@ get_char_from_RF_use(::Undefined)   = 'u'
 The RF struct represents a Radio Frequency excitation of a sequence event.
 
 # Arguments
-- `A`: (`::Complex`, `[T]`) RF complex amplitud modulation (AM), ``B_1(t) = |B_1(t)|
-    e^{i\\phi(t)} = B_{1}(t) + iB_{1,y}(t) ``
+- `A`: (`::Number` or `::Vector`, `[T]`) complex RF envelope. Multiplying by the
+    carrier gives ``B_1(t) = B_{1,x}(t) + iB_{1,y}(t)``.
 - `T`: (`::Real`, `[s]`) RF duration
-- `Δf`: (`::Real` or `::Vector`, `[Hz]`) RF frequency difference with respect to the Larmor frequency.
-    This can be a number but also a vector to represent frequency modulated signals (FM).
+- `Δf`: (`::Real` or `::Vector`, `[Hz]`) RF frequency offset. For a constant offset,
+    the carrier factor at time `t` from the first RF sample is `cis(ϕ - 2π * Δf * (t - center))`.
 - `delay`: (`::Real`, `[s]`) RF delay time
-- `center`: (`::Real`, `[s]`) RF center time
-- `ϕ`: (`::Real`, `[rad]`) RF phase at `center`
+- `center`: (`::Real`, `[s]`) RF center relative to the first sample
+- `ϕ`: (`::Real`, `[rad]`) carrier phase at `center`. If the envelope has phase `θ`
+    there, `RF(...)` stores `A * cis(-θ)` and `ϕ + θ` (modulo `2π`).
+    Their product `rf.A * cis(rf.ϕ)` equals `A * cis(ϕ)`.
 - `use`: (`::RFUse`) RF use type
 
 # Returns
@@ -88,6 +90,16 @@ mutable struct RF{AT,TT,ΔFT}
     RF(A, T, Δf, delay, center)             = RF(A, T, Δf, delay; center)
     RF(A, T, Δf)                            = RF(A, T, Δf, 0.0)
     RF(A, T)                                = RF(A, T, 0.0, 0.0)
+end
+
+# Pulseq's positive phase ramp is conjugated in Koma's Mx + iMy coordinates.
+# Move its origin from the shape start to the RF center, excluding the block delay.
+function rf_from_pulseq(A, T, freq, delay; center, phase, use, first_sample=0.0)
+    sample_center = isnothing(center) ? nothing : center - first_sample
+    rf = RF(conj(A), T, freq, delay + first_sample; center=sample_center, ϕ=-phase, use)
+    # For files before 1.5 the RF constructor estimates the missing center.
+    rf.ϕ = mod(rf.ϕ - 2π * freq * (rf.center + first_sample), 2π)
+    return rf
 end
 
 const BlockPulseRF = RF{AT,TT,ΔFT} where {AT<:Number,TT,ΔFT}

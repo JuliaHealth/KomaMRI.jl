@@ -40,7 +40,9 @@ unless `slice_thickness` is supplied.
 - `bandwidth=nothing`: RF bandwidth. [`Hz`]
 - `time_bw_product=3.0`: Time-bandwidth product used when `bandwidth` is omitted.
 - `freq_offset=0.0`: RF frequency offset. [`Hz`]
-- `phase_offset=0.0`: RF phase offset. [`rad`]
+- `phase_offset=0.0`: Carrier phase at the start of the RF shape, in the convention
+    used by Pulseq. At time `t` from that start, the phase is
+    `phase_offset + 2π * freq_offset * t` before conversion to KomaMRI. [`rad`]
 - `apodization=0.0`: Cosine-window weight.
 - `center_pos=0.5`: RF center position as a fraction of `duration`.
 - `delay=0.0`: RF delay before RF dead-time adjustment. [`s`]
@@ -80,8 +82,8 @@ function make_gauss_pulse(flip_angle; duration, sys=Scanner(), slice_thickness=n
         exp(-π * (bandwidth * tt)^2)
     waveform = normalize_flip_angle(waveform, dwell, flip_angle) .|> complex
     rf_start_time = max(delay, sys.limits.RF_dead_time)
-    rf = RF(waveform, (n - 1) * dwell, freq_offset, rf_start_time + dwell / 2;
-        center=duration * center_pos - dwell / 2, ϕ=phase_offset, use)
+    rf = KomaMRIBase.rf_from_pulseq(waveform, (n - 1) * dwell, freq_offset, rf_start_time;
+        center=duration * center_pos, phase=phase_offset, use, first_sample=dwell / 2)
     slice_thickness === nothing && return rf, nothing, nothing
     slice_thickness > 0 || error("Slice thickness must be positive.")
     slice_area = bandwidth * duration / (γ * slice_thickness)

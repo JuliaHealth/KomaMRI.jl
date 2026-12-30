@@ -1,7 +1,11 @@
 """
     PulseDesigner
 
-A module to define different pulse sequences.
+Design sequence events and blocks. The RF and ADC `make_*` and `build_*`
+functions accept phase offsets and complex RF envelopes in the convention
+used by Pulseq. Pass the same values you would use in MATLAB Pulseq or
+PyPulseq. The returned events use KomaMRI's convention, as do the arguments
+to the native `RF` and `ADC` constructors.
 """
 module PulseDesigner
 using ..KomaMRIBase

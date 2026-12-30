@@ -38,7 +38,9 @@ Common RF keywords:
 - `duration=10e-3`: RF pulse duration. [`s`]
 - `sys=Scanner()`: Scanner defaults and raster times.
 - `freq_offset=0.0`: RF frequency offset. [`Hz`]
-- `phase_offset=0.0`: RF phase offset. [`rad`]
+- `phase_offset=0.0`: Carrier phase at the start of the RF shape, in the convention
+    used by Pulseq. At time `t` from that start, the phase is
+    `phase_offset + 2π * freq_offset * t` before conversion to KomaMRI. [`rad`]
 - `adiabaticity=4.0`: Adiabaticity scaling.
 - `delay=0.0`: RF delay before RF dead-time adjustment. [`s`]
 - `dwell=sys.limits.RF_Δt`: RF sample spacing. [`s`]
@@ -103,8 +105,8 @@ function _make_adiabatic_pulse(type::Union{Val{:hypsec},Val{:wurst}};
     end
     peak_center = rf_peak_center(signal, dwell)
     rf_start_time = max(delay, sys.limits.RF_dead_time)
-    rf = RF(signal ./ γ, (nraw - 1) * dwell, freq_offset, rf_start_time + dwell / 2;
-        center=peak_center - dwell / 2, ϕ=phase_offset, use)
+    rf = KomaMRIBase.rf_from_pulseq(signal ./ γ, (nraw - 1) * dwell, freq_offset, rf_start_time;
+        center=peak_center, phase=phase_offset, use, first_sample=dwell / 2)
     slice_thickness === nothing && return rf, nothing, nothing
     slice_thickness > 0 || error("Slice thickness must be positive.")
     slice_bandwidth = adiabatic_slice_bandwidth(

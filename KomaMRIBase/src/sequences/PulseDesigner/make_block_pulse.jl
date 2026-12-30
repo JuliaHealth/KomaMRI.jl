@@ -33,7 +33,9 @@ Return a Pulseq-style block RF event.
 - `time_bw_product=0.0`: Time-bandwidth product used with `bandwidth`.
 - `sys=Scanner()`: Scanner defaults and raster times.
 - `freq_offset=0.0`: RF frequency offset. [`Hz`]
-- `phase_offset=0.0`: RF phase offset. [`rad`]
+- `phase_offset=0.0`: Carrier phase at the start of the RF shape, in the convention
+    used by Pulseq. At time `t` from that start, the phase is
+    `phase_offset + 2π * freq_offset * t` before conversion to KomaMRI. [`rad`]
 - `delay=0.0`: RF delay before RF dead-time adjustment. [`s`]
 - `use=Undefined()`: RF use label.
 
@@ -61,6 +63,6 @@ function make_block_pulse(flip_angle; duration=nothing, bandwidth=nothing,
     rf_duration = round_to_raster(duration, sys.limits.RF_Δt)
     rf_duration > 0 || error("RF pulse duration is shorter than the RF raster.")
     amplitude = flip_angle / (2π * γ * duration)
-    return RF(amplitude, rf_duration, freq_offset, max(delay, sys.limits.RF_dead_time);
-        ϕ=phase_offset, use)
+    return KomaMRIBase.rf_from_pulseq(amplitude, rf_duration, freq_offset, max(delay, sys.limits.RF_dead_time);
+        center=rf_duration / 2, phase=phase_offset, use)
 end

@@ -39,6 +39,11 @@ mutable struct ADC
     end
 end
 
+function adc_from_pulseq(num, dwell, delay, freq, phase)
+    span = num == 1 ? dwell : (num - 1) * dwell
+    return ADC(num, span, delay + dwell / 2, freq, -phase)
+end
+
 # ADC comparison
 field_isapprox(adc1::ADC, adc2::ADC; kwargs...) = isapprox(adc1, adc2; kwargs...)
 Base.isapprox(adc1::ADC, adc2::ADC; kwargs...) =

@@ -1357,12 +1357,13 @@ end
         @test rf.T == 5e-3
 
         seq = PulseDesigner.build_block_pulse(
-            90u"°"; duration=1u"ms", freq_offset=1u"kHz", phase_offset=90u"°",
+            90u"°"; duration=1u"ms", freq_offset=0.5u"kHz", phase_offset=90u"°",
             sys, use=Excitation(),
         )
         rf = seq.RF[1, 1]
-        @test rf.Δf == 1e3
-        @test rf.ϕ == π / 2
+        # A 500 Hz carrier advances by 90° in the first half of the pulse.
+        @test rf.Δf == 500
+        @test rf.ϕ == deg2rad(180)
 
     end
     @testset "Unitful API parity" begin
@@ -1713,8 +1714,9 @@ end
         @test adc.N == adc_samples
         @test adc.T == (adc_samples - 1) * adc_dwell
         @test adc.delay == max(adc_pulseq_delay, sys.limits.ADC_dead_time) + adc_dwell / 2
+        # Preserve the physical frequency and reverse the receiver phase convention.
         @test adc.Δf == adc_freq_offset
-        @test adc.ϕ == adc_phase_offset
+        @test adc.ϕ == -adc_phase_offset
 
         seq = PulseDesigner.build_adc(adc_samples; duration=adc_duration, sys)
         adc = only(seq.ADC)
@@ -1780,7 +1782,8 @@ end
         @test get_flip_angles(seq)[1] ≈ 90.0
         @test rf.use == Excitation()
         @test rf.Δf == 1e3
-        @test rf.ϕ ≈ π / 6
+        # Extrapolate the Koma carrier back to the Pulseq shape start.
+        @test cis(rf.ϕ + 2π * rf.Δf * rf_center(rf, sys)) ≈ cis(-π / 6)
         @test gz.A * gz.T ≈ slice_area
         @test area(gzr) ≈ -slice_area * (1 - rf_center(rf, sys) / 2e-3) -
             (area(gz) - slice_area) / 2
@@ -1836,7 +1839,8 @@ end
         )
         rf = seq.RF[1, 1]
         @test rf.Δf == 100.0
-        @test rf.ϕ ≈ π / 6 atol=1e-5
+        # The interpolated WURST center contributes a small residual phase.
+        @test cis(rf.ϕ + 2π * rf.Δf * rf_center(rf, sys)) ≈ cis(-π / 6) atol=1e-5
 
         seq = PulseDesigner.build_adiabatic_pulse(
             :wurst; duration=4u"ms", bandwidth=6u"kHz", slice_thickness=5u"mm", sys,
