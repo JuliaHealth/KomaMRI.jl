@@ -168,9 +168,9 @@ function register_rf!(rf_library, shape_library, cache, rf, sys)
     rf_delay = delay(rf, sys)
     amp = pulseq_rf_amplitude(rf)
     freq = pulseq_rf_frequency(rf)
-    phase = rf.ϕ
+    center = rf_center(rf, sys)
+    phase = -rf.ϕ - 2π * freq * center
     use_char = get_char_from_RF_use(rf.use)
-    center = isnothing(rf.center) ? nothing : rf_center(rf, sys)
     rf_event = PulseqRFEvent(amp, mag_id, phase_id, time_id, center, rf_delay, 0.0, 0.0, freq, phase, use_char)
     event_id = _store_event_cached!(rf_library, cache.rf_event_ids, _pulseq_event_key(rf_event), rf_event)
     cache.rf_object_ids[rf] = event_id
@@ -184,7 +184,7 @@ pulseq_rf_frequency(::FrequencyModulatedRF) =
     throw(ArgumentError("Pulseq write does not support RF frequency waveforms."))
 pulseq_rf_phase_shape(::Number) = [0.0, 0.0]
 pulseq_rf_phase_shape(A::AbstractVector) = map(A) do a
-    iszero(a) ? 0.0 : mod(angle(a), 2π) / 2π
+    iszero(a) ? 0.0 : mod(-angle(a), 2π) / 2π
 end
 
 pulseq_rf_magnitude_shape(::Number) = [1.0, 1.0]
@@ -335,7 +335,7 @@ function register_adc!(adc_library, cache, adc, sys)
     event_id != PULSEQ_NO_EVENT_ID && return event_id
     dwell_s = dwell(adc, sys)
     delay_s = delay(adc, sys)
-    event = PulseqADCEvent(adc.N, dwell_s, delay_s, 0.0, 0.0, adc.Δf, adc.ϕ, 0)
+    event = PulseqADCEvent(adc.N, dwell_s, delay_s, 0.0, 0.0, adc.Δf, -adc.ϕ, 0)
     event_id = _store_event_cached!(adc_library, cache.adc_event_ids, _pulseq_event_key(event), event)
     cache.adc_object_ids[adc] = event_id
     return event_id
@@ -706,14 +706,10 @@ iszero_rf_phase_shape(shape_library, phase_id) =
 
 function pulseq_rf_center_for_write(rf_data, event_libraries)
     !isnothing(rf_data.center) && return rf_data.center
+    iszero(rf_data.amplitude) && return 0.0
     Δt_rf = event_libraries.definitions.radiofrequency_raster_time
     rf = get_RF(rf_data, event_libraries.shape_library, Δt_rf)
-    sys = pulseq_timing_scanner(event_libraries.definitions)
-    time_shape_id = rf_data.time_shape_id
-    time_shape_start = time_shape_id <= PULSEQ_DEFAULT_TIME_SHAPE_ID ?
-        0.0 :
-        first(decompress_shape(event_libraries.shape_library[time_shape_id]...)) * Δt_rf
-    return rf_center(rf, sys) + time_shape_start
+    return rf_center(rf) + (rf.delay - rf_data.delay)
 end
 
 function emit_gradients_section!(io::IO, event_libraries)

@@ -942,7 +942,7 @@ function get_RF(r::PulseqRFEvent, shapeLibrary, rf_raster_time; use=get_RF_use_f
     freq = r.freq
     phase = r.phase
     # Some Pulseq writers emit zero-amplitude RFs.
-    iszero(amplitude) && return RF(0.0, 0.0, freq, 0.0; ϕ=phase, use)
+    iszero(amplitude) && return RF(0.0, 0.0, freq, 0.0; ϕ=-phase, use)
     #Amplitude and phase waveforms
     if amplitude != 0 && mag_id != 0
         rfA = decompress_shape(shapeLibrary[mag_id]...)
@@ -954,7 +954,7 @@ function get_RF(r::PulseqRFEvent, shapeLibrary, rf_raster_time; use=get_RF_use_f
         Nrf = 0
     end
     #Creating timings
-    time_shape_start = 0.0
+    time_shape_start = rf_raster_time / 2
     if time_shape_id == 0 #no time waveform. Default time raster
         rfT = Nrf * rf_raster_time
     elseif time_shape_id == -1 #New in pulseq 1.5.x: no time waveform. 1/2 of the default time raster
@@ -964,13 +964,8 @@ function get_RF(r::PulseqRFEvent, shapeLibrary, rf_raster_time; use=get_RF_use_f
         time_shape_start = rft[1] * rf_raster_time
         rfT = diff(rft) * rf_raster_time
     end
-    rf_delay = r.delay + time_shape_start
-    center = isnothing(r.center) ? nothing : r.center - time_shape_start
-    if time_shape_id <= PULSEQ_DEFAULT_TIME_SHAPE_ID
-        rf_delay += rf_raster_time / 2
-        isnothing(center) || (center -= rf_raster_time / 2)
-    end
-    return RF(rfAϕ, rfT, freq, rf_delay; center, ϕ=phase, use)
+    return KomaMRIBase.rf_from_pulseq(rfAϕ, rfT, freq, r.delay;
+        center=r.center, phase=phase, use, first_sample=time_shape_start)
 end
 
 """
@@ -991,14 +986,7 @@ function get_ADC(adcLibrary, i)
 end
 
 function get_ADC(a::PulseqADCEvent)
-    num = a.num
-    dwell = a.dwell
-    delay = a.delay + dwell / 2
-    freq = a.freq
-    phase = a.phase
-    #Definition
-    T = num == 1 ? dwell : (num - 1) * dwell
-    return ADC(num,T,delay,freq,phase)
+    return KomaMRIBase.adc_from_pulseq(a.num, a.dwell, a.delay, a.freq, a.phase)
 end
 
 """
