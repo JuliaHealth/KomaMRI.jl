@@ -105,29 +105,32 @@ end
 """
     comp = get_adc_phase_compensation(seq)
 
-Returns an array of phase compensation factors, ``\\exp(-\\mathrm{i}\\varphi)``, which are
-used to compensate the acquired signal ``S`` by applying the operation
-``S_{\\mathrm{comp}} = S \\exp(-\\mathrm{i}\\varphi)`` after the simulation. This compensation
-is necessary because the signal typically exhibits a phase offset of ``\\varphi`` following
-RF excitation with a phase of ``\\varphi``. Such pulses are commonly employed in sequences
-involving RF spoiling.
+Return the complex factors applied to the acquired signal after simulation.
+For sample ``n=0,\\ldots,N-1`` within each ADC window, multiply by
+``\\exp[i(2\\pi \\Delta f (n+1/2)\\,\\mathrm{dwell} - \\varphi)]``.
+Positive frequency compensates negative spin precession in `Mx + iMy`.
 
 # Arguments
 - `seq`: (`::Sequence`) sequence struct
 
 # Returns
-- `comp`: (`::Vector{Complex}`, `[rad]`) array of phase compensations for every acquired sample
+- `comp`: (`::Vector{ComplexF32}`) one unit phasor per sample
 """
 function get_adc_phase_compensation(seq)
-    phase = ComplexF32[]
-    for i in 1:length(seq)
-        adc = seq.ADC[i]
-        if is_ADC_on(adc)
-            N = adc.N
-            ϕ = adc.ϕ
-            aux = ones(N) .* exp(-1im * ϕ)
-            append!(phase, aux)
+    phase = Vector{ComplexF32}(undef, sum(adc -> adc.N, seq.ADC; init=0))
+    start = 1
+    for adc in seq.ADC
+        is_ADC_on(adc) || continue
+        samples = view(phase, start:(start + adc.N - 1))
+        if iszero(adc.Δf)
+            fill!(samples, cis(-adc.ϕ))
+        else
+            step = 2π * adc.Δf * dwell(adc)
+            for n in eachindex(samples)
+                samples[n] = cis((n - 0.5) * step - adc.ϕ)
+            end
         end
+        start += adc.N
     end
     return phase
 end
