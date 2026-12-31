@@ -17,8 +17,11 @@ RF(A, T, Δf, delay; center, ϕ, use)
 
 `A` is the complex RF amplitude in tesla, `T` is the waveform timing in seconds,
 `delay` is the time from the block start to the first waveform sample, and `Δf`
-is the frequency offset from the carrier. The keyword fields `center`, `ϕ`, and
-`use` store Pulseq-compatible RF metadata.
+is the frequency offset in Hz. For constant `Δf`, the RF field at time `t`
+from the first sample is `A(t) * cis(ϕ - 2π * Δf * (t - center))`.
+Here `center` is measured from the first sample and `ϕ` is the carrier phase
+at that time. See [Phase conventions](6-pulseq-event-mapping.md#phase-conventions)
+for an example of how `RF(...)` stores a complex envelope.
 
 `A` and `T` can be numbers or vectors. KomaMRI uses their shapes to choose the
 waveform representation:
@@ -188,8 +191,7 @@ julia> plot_seq(seq; slider=false)
 
 ## ADC
 
-An **ADC** event stores sample count, acquisition timing, and optional phase
-metadata:
+An **ADC** event specifies sample timing and receiver demodulation.
 
 ```julia
 ADC(N, T)
@@ -197,9 +199,14 @@ ADC(N, T, delay)
 ADC(N, T, delay, Δf, ϕ)
 ```
 
-`N` is the number of samples, `T` is the time from the first to the last sample,
-and `delay` is the time from the block start to the first sample. `Δf` and `ϕ`
-are used for frequency and phase compensation.
+`N` is the number of samples. For a readout with multiple samples, `delay`
+is the time from the block start to the first sample, and `T` is the time
+from the first sample to the last.
+
+The receiver multiplies each sample by `cis(2π * Δf * u - ϕ)`, where `u`
+is the time from the start of the first dwell interval. For initially
+longitudinal magnetization, adding the same phase to all RF and ADC events
+leaves the acquired signal unchanged.
 
 In the image below you can see how to define an **ADC** event:
 

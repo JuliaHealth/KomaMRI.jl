@@ -13,6 +13,73 @@ KomaMRI uses two representations:
 API references: [`read_seq`](@ref), [`read_seq_data`](@ref), [`write_seq`](@ref),
 [`write_seq_data`](@ref), and [`PulseqSequenceData`](@ref).
 
+## Phase conventions
+
+**PulseDesigner inputs follow the convention used by Pulseq.** Pass the same
+RF and ADC phase offsets and complex RF samples to `make_*` and `build_*`
+as you would to MATLAB Pulseq or PyPulseq. Direct calls to `RF(...)` and
+`ADC(...)` use KomaMRI's convention.
+
+- **Import and design.** `read_seq`, `Sequence(data)` for data returned by
+  `read_seq_data`, and the PulseDesigner functions above convert the input
+  phases to KomaMRI's convention.
+- **Export.** `write_seq(seq, filename)` and `write_seq_data(seq)` convert
+  a KomaMRI `Sequence` back to the convention used in a Pulseq file.
+
+Both directions preserve the signs of frequency offsets and gradients.
+KomaMRI represents complex transverse magnetization as `Mx + iMy`. At a
+positive frequency offset, its phase decreases during free precession.
+Pulseq represents a positive RF frequency offset with an increasing phase.
+Consequently, KomaMRI uses the complex conjugate of the RF field synthesized
+by Pulseq when both fields are expressed in the same units.
+
+### RF envelope and carrier
+
+Let `t` be elapsed time and `c` the RF center time, both in seconds from
+the start of the RF shape, excluding the event delay. Let `f` be the
+constant frequency offset in Hz. Here `phase` denotes the RF event's phase
+offset in the file or the `phase_offset` argument to PulseDesigner. The
+corresponding carrier phase in KomaMRI is `ϕ`. Both angles are in radians.
+
+| Convention | Complex envelope | Carrier phase reference (radians) | RF field |
+|---|---|---|---|
+| Pulseq | `a(t)` | `phase` at the shape start | `a(t) * cis(phase + 2π * f * t)` |
+| KomaMRI | `A(t)` | `ϕ` at the RF center | `A(t) * cis(ϕ - 2π * f * (t - c))` |
+
+On import, the equivalent envelope and carrier phase are `A = conj(a)`
+and `ϕ = -phase - 2π * f * c`. For files without a specified RF center,
+KomaMRI estimates it from the envelope magnitude.
+
+**How `RF(...)` stores the phase.** Suppose a constant envelope has
+magnitude 1 µT and phase 30°, and the carrier phase at the center is 20°.
+
+```julia
+rf = RF(1e-6 * cis(π / 6), 1e-3, 0.0, 0.0; ϕ=deg2rad(20))
+```
+
+The Julia constructor `RF(...)` subtracts the envelope's center phase
+from every envelope sample and adds it to the carrier phase. Here
+`rf.A` is approximately `1e-6` and `rf.ϕ` is 50° in radians. The complex
+field is unchanged because the two angles still sum to 50°.
+
+On export, `write_seq` and `write_seq_data` use the stored envelope and
+phase to compute `a = conj(rf.A)` and `phase = -rf.ϕ - 2π * f * c`, with
+`c = rf_center(rf, sys)`. A round trip can therefore redistribute a constant
+phase between envelope and carrier while preserving the waveform.
+
+### Receiver
+
+For an ADC event, `phase` is the receiver phase offset in the Pulseq file
+or the `phase_offset` argument to PulseDesigner. KomaMRI stores the receiver
+phase in radians as `adc.ϕ = -phase` and exports `phase = -adc.ϕ`.
+
+KomaMRI measures elapsed time `u` from the start of the first dwell interval
+of each ADC window. At sample `n` (counting from zero), `u = (n + 0.5) * dwell`
+in seconds. The receiver multiplies the signal by
+`cis(2π * adc.Δf * u - adc.ϕ)`, cancelling free precession at the receiver
+frequency offset `adc.Δf` in Hz. A scanner that references the receiver
+phase to a different instant can produce a constant phase difference.
+
 ## Reader
 
 [`read_seq`](@ref) first reads the file into [`PulseqSequenceData`](@ref), then
@@ -100,17 +167,15 @@ Koma sequence.
 
 ### ADC
 
-[`ADC`](5-seq-events.md#adc) events do not have shape-based representations. The timing
-convention is the only translation: Koma stores `delay` to the first acquired
-sample, while Pulseq stores `pulseq_delay` to the dwell interval edge.
+[`ADC`](5-seq-events.md#adc) stores one receiver phase per event.
+Koma stores `delay` to the first acquired sample, while Pulseq stores
+`pulseq_delay` to the dwell interval edge.
 
 | Pulseq ADC timing | Koma fields |
 |---|---|
 | no ADC event id | `ADC(0, 0.0)` |
-| `[ADC]` event | `N = num`, `T = dwell * (num - 1)`, `delay = pulseq_delay + dwell/2` |
-
-On read, `T` is the time from the first sample to the last sample. A single
-sample therefore reads as `T = 0`.
+| `num == 1` | `N = 1`, `T = dwell`, `delay = pulseq_delay + dwell/2` |
+| `num > 1` | `N = num`, `T = dwell * (num - 1)`, `delay = pulseq_delay + dwell/2` |
 
 ## Writer
 

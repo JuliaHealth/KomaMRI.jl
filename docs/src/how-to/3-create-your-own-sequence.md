@@ -409,14 +409,17 @@ seq.add_block(*pp.rotate(gx, adc, angle=pi / 6, axis='z'))
 ### Phase RF and ADC
 
 `complex_scalar * sequence` phase-shifts RF and ADC. Gradients are unchanged.
-Use `cis(ϕ)` for `exp(im * ϕ)`.
+The MATLAB and Python examples below add `π / 2` to the phase offsets of
+both events. To apply the same change to existing KomaMRI events, multiply
+them by `cis(-π / 2)`. The minus sign follows from the
+[opposite phase conventions](../explanation/6-pulseq-event-mapping.md#phase-conventions).
 
 :::tabs
 
 == KomaMRI
 
 ```julia
-phase = cis(π / 2)  # exp(im * π / 2)
+phase = cis(-π / 2)
 @addblock seq += phase * (rf, z=gz) + phase * (x=gx, adc)
 ```
 

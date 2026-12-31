@@ -208,6 +208,10 @@ PulseDesigner.EPI_example
 
 ### PulseDesigner constructors
 
+For RF and ADC events, `make_*` and `build_*` accept phase offsets and
+complex RF envelopes in the [convention used by Pulseq](../explanation/6-pulseq-event-mapping.md#phase-conventions).
+They return events or sequences in KomaMRI's convention.
+
 ```@docs
 PulseDesigner.make_trapezoid
 PulseDesigner.build_trapezoid

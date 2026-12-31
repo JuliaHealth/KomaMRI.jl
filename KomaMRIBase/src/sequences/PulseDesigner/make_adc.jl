@@ -35,7 +35,8 @@ Return a Pulseq-style ADC event.
 - `delay=0.0`: Pulseq ADC delay before the first dwell interval. [`s`]
 - `sys=Scanner()`: Scanner defaults and raster times.
 - `freq_offset=0.0`: ADC frequency offset. [`Hz`]
-- `phase_offset=0.0`: ADC phase offset. [`rad`]
+- `phase_offset=0.0`: Receiver phase offset in the convention used by Pulseq. [`rad`]
+    KomaMRI stores `adc.ϕ = -phase_offset` and references it to the start of the first dwell.
 
 Exactly one of `dwell` or `duration` must be supplied.
 
@@ -74,7 +75,6 @@ function make_adc(num_samples, dwell; duration=nothing, delay=0.0,
     duration === nothing || error("Supply dwell or duration, not both.")
     num_samples = Int(num_samples)
     dwell > 0 || error("ADC dwell must be positive.")
-    delay = max(delay, sys.limits.ADC_dead_time) + dwell / 2
-    sampling_time = num_samples == 1 ? dwell : (num_samples - 1) * dwell
-    return ADC(num_samples, sampling_time, delay, freq_offset, phase_offset)
+    delay = max(delay, sys.limits.ADC_dead_time)
+    return KomaMRIBase.adc_from_pulseq(num_samples, dwell, delay, freq_offset, phase_offset)
 end

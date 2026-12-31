@@ -13,6 +13,13 @@ That is the external sequence-design API. Koma event objects and `Scanner` field
 store physical SI values internally, so accessors such as `area(g)` return SI
 even when the constructor input matched Pulseq.
 
+PulseDesigner RF and ADC `make_*` and `build_*` functions use the
+[phase convention of MATLAB Pulseq](../explanation/6-pulseq-event-mapping.md#phase-conventions).
+Pass `freqOffset` and `phaseOffset` unchanged as `freq_offset` and
+`phase_offset`. Pass complex RF samples unchanged to `make_arbitrary_rf`.
+Once the event exists, the equivalent of `event.phaseOffset = event.phaseOffset + θ` in MATLAB
+is to multiply the KomaMRI event by `cis(-θ)`.
+
 Unitful is per argument, not per call. The same constructor call can mix
 Unitful quantities, plain Pulseq numerics, and dimensionless options.
 

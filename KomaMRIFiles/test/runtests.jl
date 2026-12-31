@@ -421,25 +421,33 @@ end
     @testset "Read Comparison" begin
         namedtuple(x) = x[:]
         namedtuple(d::Dict) = (; (Symbol(k == "df" ? "Δf" : k) => namedtuple(v) for (k,v) in d)...)
-        not_empty = ((ek, ep),) -> !isempty(ep.t)
         # Reading files
         pth          = joinpath(@__DIR__, "test_files/pulseq/read_comparison/")
         versions     = ["v1.2", "v1.3", "v1.4", "v1.5"]
         for v in versions
             pulseq_files = filter(endswith(".seq"), readdir(pth*v)) .|> x -> splitext(x)[1]
             for pulseq_file in pulseq_files
-                #@show pulseq_file
-                seq_koma   = read_seq("$pth$v/$pulseq_file.seq"; verbose=false)
+                data = read_seq_data("$pth$v/$pulseq_file.seq"; verbose=false)
+                seq_koma = Sequence(data)
+                starts = get_block_start_times(seq_koma)
                 seq_pulseq = matread("$pth$v/$pulseq_file.mat")["sequence"] .|> namedtuple
                 @testset "$v/$pulseq_file" begin
                     for i in 1:length(seq_koma)
-                        blk_koma   = get_samples(seq_koma, i)
-                        sample_keys = filter(k -> hasproperty(seq_pulseq[i], k), keys(blk_koma))
-                        blk_koma = NamedTuple{sample_keys}(blk_koma)
-                        blk_pulseq = NamedTuple{sample_keys}(seq_pulseq[i]) # Reorder keys
-                        for (ev_koma, ev_pulseq) in Iterators.filter(not_empty, zip(blk_koma, blk_pulseq))
-                            @test ev_koma.t ≈ ev_pulseq.t
-                            @test ev_koma.A ≈ ev_pulseq.A
+                        samples = get_samples(seq_koma, i; freq_in_phase=true)
+                        for key in keys(samples)
+                            hasproperty(seq_pulseq[i], key) || continue
+                            reference = seq_pulseq[i][key]
+                            isempty(reference.t) && continue
+                            # Compare the complete RF drive. MATLAB stores the carrier separately
+                            # from the phased envelope and references it to the shape start.
+                            expected = reference.A
+                            if key == :rf
+                                rf = data.libraries.rf_library[data.blocks[i].rf_id]
+                                t = reference.t .- (starts[i] + rf.delay)
+                                expected = conj.(reference.A .* cis.(2π .* rf.freq .* t))
+                            end
+                            @test samples[key].t ≈ reference.t
+                            @test samples[key].A ≈ expected
                         end
                     end
                 end

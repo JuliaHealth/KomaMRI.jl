@@ -46,7 +46,9 @@ supplied.
 - `stopband_ripple=0.01`: Stopband ripple passed to the SLR design.
 - `filter_type=:ms`: FIR design: `:ms`, `:pm`, `:min`, `:max`, or `:ls`.
 - `freq_offset=0.0`: RF frequency offset. [`Hz`]
-- `phase_offset=0.0`: RF phase offset. [`rad`]
+- `phase_offset=0.0`: Carrier phase at the start of the RF shape, in the convention
+    used by Pulseq. At time `t` from that start, the phase is
+    `phase_offset + 2π * freq_offset * t` before conversion to KomaMRI. [`rad`]
 - `delay=0.0`: RF delay before RF dead-time adjustment. [`s`]
 - `dwell=sys.limits.RF_Δt`: RF sample spacing. [`s`]
 - `use=Excitation()`: RF use label controlling the SLR pulse type.
@@ -93,8 +95,8 @@ function make_slr_pulse(flip_angle; duration=1e-3, sys=Scanner(),
     waveform = normalize_flip_angle(waveform, dwell, flip_angle)
     center = rf_peak_center(waveform, dwell)
     rf_start_time = max(delay, sys.limits.RF_dead_time)
-    rf = RF(waveform, (n - 1) * dwell, freq_offset, rf_start_time + dwell / 2;
-        center=center - dwell / 2, ϕ=phase_offset, use)
+    rf = KomaMRIBase.rf_from_pulseq(waveform, (n - 1) * dwell, freq_offset, rf_start_time;
+        center, phase=phase_offset, use, first_sample=dwell / 2)
     slice_thickness === nothing && return rf, nothing, nothing
     slice_thickness > 0 || error("Slice thickness must be positive.")
     slice_area = time_bw_product / (γ * slice_thickness)
