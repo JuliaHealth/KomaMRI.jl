@@ -7,13 +7,13 @@ We appreciate your interest in improving this project. Before you start contribu
 
 ## Reporting Issues
 
-First off, we assume that you have read the available [Documentation](https://cncastillo.github.io/KomaMRI.jl).
+First off, we assume that you have read the available [Documentation](https://juliahealth.org/KomaMRI.jl).
 
-Before you report an issue, it is best to search for existing [Issues](https://github.com/cncastillo/KomaMRI.jl/issues) that might help you. In case you have found a suitable issue and still need clarification, you can write your question in this issue.
+Before you report an issue, it is best to search for existing [Issues](https://github.com/JuliaHealth/KomaMRI.jl/issues) that might help you. In case you have found a suitable issue and still need clarification, you can write your question in this issue.
 
 If you then still feel the need to report an issue, we recommend the following:
 
-- Open an [Issue](https://github.com/cncastillo/KomaMRI.jl/issues/new).
+- Open an [Issue](https://github.com/JuliaHealth/KomaMRI.jl/issues/new).
 - Provide as much context as you can about what you're running into.
 - Provide project and platform versions, depending on what seems relevant.
 
@@ -33,6 +33,6 @@ We will then take care of the issue as soon as possible.
 
 ## License
 
-By contributing to KomaMRI, you agree that your contributions will be licensed under the [MIT License](https://github.com/cncastillo/KomaMRI.jl/blob/master/LICENSE).
+By contributing to KomaMRI, you agree that your contributions will be licensed under the [MIT License](https://github.com/JuliaHealth/KomaMRI.jl/blob/master/LICENSE).
 
 Thank you for contributing to KomaMRI! 🌟
